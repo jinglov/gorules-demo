@@ -3,18 +3,22 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>规则引擎演示</title>
-<style>body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem}form{display:flex;gap:1rem;flex-wrap:wrap}button{padding:.5rem 1rem}pre{background:#f4f4f4;padding:1rem;overflow:auto;white-space:pre-wrap}</style>
+<style>body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem}form{display:flex;gap:1rem;flex-wrap:wrap}button{padding:.5rem 1rem}pre{background:#f4f4f4;padding:1rem;overflow:auto;white-space:pre-wrap}textarea{width:100%;min-height:300px;font:14px monospace;box-sizing:border-box}</style>
 </head>
 <body>
 <h1>规则引擎演示</h1>
-<h2>当前规则</h2><pre id="rules">加载中…</pre>
+<h2>规则配置（TOML）</h2><textarea id="rules" aria-label="规则配置" spellcheck="false"></textarea><p><button id="validate" type="button">检查规则</button> <button id="save" type="button">提交规则</button></p><p id="rule-status">加载中…</p>
 <p>选择 CSV 文件，上传后异步计算。第一行为表头，需包含 user_id 和 risk_level。</p>
 <form id="form"><input name="file" type="file" accept=".csv,text/csv" required><button>提交计算</button></form>
 <p id="status">等待上传</p><pre id="result"></pre>
 <p><a href="/metrics">查看 Metrics</a></p>
 <script>
 const form=document.querySelector('#form'), status=document.querySelector('#status'), result=document.querySelector('#result');
-fetch('/rules').then(response=>{if(!response.ok)throw new Error('加载失败');return response.json()}).then(config=>{document.querySelector('#rules').textContent=JSON.stringify(config,null,2)}).catch(()=>{document.querySelector('#rules').textContent='规则加载失败'});
+const rules=document.querySelector('#rules'), ruleStatus=document.querySelector('#rule-status');
+fetch('/rules/source').then(response=>{if(!response.ok)throw new Error('加载失败');return response.text()}).then(text=>{rules.value=text;ruleStatus.textContent='已加载'}).catch(()=>{ruleStatus.textContent='规则加载失败'});
+async function sendRules(url,method){ruleStatus.textContent='处理中…';try{const response=await fetch(url,{method,headers:{'Content-Type':'text/plain; charset=utf-8'},body:rules.value});if(!response.ok)throw new Error(await response.text());ruleStatus.textContent=method==='POST'?'规则合法':'规则已提交并生效'}catch(err){ruleStatus.textContent='失败：'+err.message}}
+document.querySelector('#validate').addEventListener('click',()=>sendRules('/rules/validate','POST'));
+document.querySelector('#save').addEventListener('click',()=>sendRules('/rules/source','PUT'));
 let current=0;
 form.addEventListener('submit',async event=>{event.preventDefault();const run=++current;const button=form.querySelector('button');button.disabled=true;result.textContent='';try{status.textContent='正在上传';const res=await fetch('/upload',{method:'POST',body:new FormData(form)});if(!res.ok)throw new Error(await res.text());const task=await res.json();button.disabled=false;while(run===current){const response=await fetch('/jobs/'+encodeURIComponent(task.id),{cache:'no-store'});if(!response.ok)throw new Error(await response.text());const job=await response.json();if(job.status==='failed')throw new Error(job.error);status.textContent=job.status==='submitted'?'已提交引擎；持续查询命中结果（无法判断处理是否完成）':'任务状态：'+job.status;result.textContent=JSON.stringify(job.results||[],null,2);await new Promise(resolve=>setTimeout(resolve,1000))}}catch(err){if(run===current)status.textContent='失败：'+err.message}finally{if(run===current)button.disabled=false}});
 </script>

@@ -56,7 +56,10 @@ func main() {
 	jobs := newJobService(re, fileOutput)
 	mux.HandleFunc("/upload", jobs.upload)
 	mux.HandleFunc("/jobs/", jobs.status)
-	mux.HandleFunc("/rules", rulesHandler(config))
+	rules := &ruleService{path: "rules.toml", config: config, engine: re, parser: ruleEngine}
+	mux.HandleFunc("/rules", rules.current)
+	mux.HandleFunc("/rules/source", rules.source)
+	mux.HandleFunc("/rules/validate", rules.validate)
 	mux.HandleFunc("/", indexHandler)
 	log.Print("demo listening on http://127.0.0.1:8080")
 	if err := http.ListenAndServe("127.0.0.1:8080", mux); err != nil {

@@ -18,7 +18,7 @@ func TestLoadRules(t *testing.T) {
 		t.Fatalf("unexpected configuration: %+v", cfg)
 	}
 	w := httptest.NewRecorder()
-	rulesHandler(cfg).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/rules", nil))
+	(&ruleService{config: cfg}).current(w, httptest.NewRequest(http.MethodGet, "/rules", nil))
 	var received rulesConfig
 	if err := json.Unmarshal(w.Body.Bytes(), &received); err != nil {
 		t.Fatal(err)

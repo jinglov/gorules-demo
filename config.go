@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/BurntSushi/toml"
 	"github.com/jinglov/gorules-engine/processor"
@@ -31,8 +32,16 @@ type rulesConfig struct {
 }
 
 func loadRules(path string) (*rulesConfig, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("load rules: %w", err)
+	}
+	return parseRules(string(data))
+}
+
+func parseRules(text string) (*rulesConfig, error) {
 	var cfg rulesConfig
-	metadata, err := toml.DecodeFile(path, &cfg)
+	metadata, err := toml.Decode(text, &cfg)
 	if err != nil {
 		return nil, fmt.Errorf("load rules: %w", err)
 	}
