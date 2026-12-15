@@ -1,0 +1,12 @@
+[[rules]]
+send_to = "file"
+reason_code = "HIGH_RISK"
+filter = "ishighrisk(getSrc('risk_level'))"
+cid = "'demo'"
+data = ["user_id", "risk_level", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"

@@ -3,6 +3,7 @@ module github.com/jinglov/gorules-demo
 go 1.26
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/jinglov/gorules-engine v0.0.0-20261215091845-ba30233c454e
 	github.com/prometheus/client_golang v1.11.0
 )

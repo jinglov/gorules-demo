@@ -14,11 +14,14 @@ import (
 	"github.com/jinglov/gorules-engine/output"
 	"github.com/jinglov/gorules-engine/processor"
 	"github.com/jinglov/gorules-engine/rengine"
-	"github.com/jinglov/gorules-engine/ruler"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
+	config, err := loadRules("rules.toml")
+	if err != nil {
+		log.Fatal(err)
+	}
 	fileOutput, err := demooutput.NewFile("results.jsonl")
 	if err != nil {
 		log.Fatal(err)
@@ -40,18 +43,12 @@ func main() {
 		log.Fatal(err)
 	}
 	re.StartSaver(nil, 1)
-	re.StartRuler([]*ruler.Rule{{
-		SendTo:     "file",
-		ReasonCode: "HIGH_RISK",
-		Filter:     "ishighrisk(getSrc('risk_level'))",
-		Cid:        "'demo'",
-		Data:       []string{"user_id", "risk_level", "_task_id"},
-		Output:     []string{"user_id"},
-		Expire:     -1, // Each upload can be evaluated independently.
-	}}, 1)
-	re.StartOutput(map[string]*processor.OutputRule{
-		"user_id": {KeyType: "user", Exec: "getSrc('user_id')"},
-	}, "memory", 1, &processor.PushConfig{})
+	if n := re.StartRuler(config.engineRules(), 1); n != len(config.Rules) {
+		log.Fatalf("loaded %d of %d rules", n, len(config.Rules))
+	}
+	if n := re.StartOutput(config.engineOutputs(), "memory", 1, &processor.PushConfig{}); n != len(config.Outputs) {
+		log.Fatalf("loaded %d of %d outputs", n, len(config.Outputs))
+	}
 	defer re.Exit()
 
 	mux := http.NewServeMux()
@@ -59,6 +56,7 @@ func main() {
 	jobs := newJobService(re, fileOutput)
 	mux.HandleFunc("/upload", jobs.upload)
 	mux.HandleFunc("/jobs/", jobs.status)
+	mux.HandleFunc("/rules", rulesHandler(config))
 	mux.HandleFunc("/", indexHandler)
 	log.Print("demo listening on http://127.0.0.1:8080")
 	if err := http.ListenAndServe("127.0.0.1:8080", mux); err != nil {
