@@ -2,7 +2,10 @@ module github.com/jinglov/gorules-demo
 
 go 1.26
 
-require github.com/jinglov/gorules-engine v0.0.0-20261215072719-d89487e4c584
+require (
+	github.com/jinglov/gorules-engine v0.0.0-20261215091845-ba30233c454e
+	github.com/prometheus/client_golang v1.11.0
+)
 
 require (
 	github.com/Shopify/sarama v1.30.1 // indirect
@@ -28,7 +31,6 @@ require (
 	github.com/matttproud/golang_protobuf_extensions v1.0.1 // indirect
 	github.com/omigo/log v0.1.1 // indirect
 	github.com/pierrec/lz4 v2.6.1+incompatible // indirect
-	github.com/prometheus/client_golang v1.11.0 // indirect
 	github.com/prometheus/client_model v0.2.0 // indirect
 	github.com/prometheus/common v0.26.0 // indirect
 	github.com/prometheus/procfs v0.6.0 // indirect

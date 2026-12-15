@@ -1,77 +1,67 @@
-// The demo evaluates an event from a custom data source without external services.
+// The demo exposes an HTTP endpoint for evaluating CSV files and Prometheus metrics.
 package main
 
 import (
-	"encoding/json"
 	"log"
-	"os"
+	"net/http"
 
-	demosource "github.com/jinglov/gorules-demo/datasource"
 	demodb "github.com/jinglov/gorules-demo/db"
-	demodecode "github.com/jinglov/gorules-demo/decode"
 	"github.com/jinglov/gorules-demo/funcs"
+	demooutput "github.com/jinglov/gorules-demo/output"
 	engine "github.com/jinglov/gorules-engine"
-	"github.com/jinglov/gorules-engine/channel"
 	"github.com/jinglov/gorules-engine/datasource"
 	"github.com/jinglov/gorules-engine/db"
-	"github.com/jinglov/gorules-engine/decode"
 	"github.com/jinglov/gorules-engine/output"
+	"github.com/jinglov/gorules-engine/processor"
 	"github.com/jinglov/gorules-engine/rengine"
 	"github.com/jinglov/gorules-engine/ruler"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
+	fileOutput, err := demooutput.NewFile("results.jsonl")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer fileOutput.Close()
+	if err := output.Register("file", fileOutput); err != nil {
+		log.Fatal(err)
+	}
 	db.RegisterDb("memory", &demodb.Memory{})
 	db.InitDB(db.DBConf{ListDefault: "memory", RowDefault: "memory", DuplicateDefault: "memory"})
 	defer db.Stop()
+
 	saverFilter := rengine.NewFilterEngine("demo_saver", false, true)
 	saverExec := rengine.NewExecEngine("demo_exec", true)
 	ruleEngine := rengine.NewFilterEngine("demo_rule", true, true)
 	ruleEngine.Register(funcs.IsHighRisk{})
-	csvDecoder := &demodecode.CSV{}
-	decode.RegisterDecoder("csv", csvDecoder)
 	re := engine.NewRulesEngine("demo", saverFilter, saverExec, ruleEngine, 16, 16, 16)
-
-	// An empty mapping preserves the input field names; no Kafka source is started.
 	if err := re.StartSource(nil, []*datasource.DataMapping{}); err != nil {
 		log.Fatal(err)
 	}
 	re.StartSaver(nil, 1)
 	re.StartRuler([]*ruler.Rule{{
+		SendTo:     "file",
 		ReasonCode: "HIGH_RISK",
 		Filter:     "ishighrisk(getSrc('risk_level'))",
 		Cid:        "'demo'",
-		Data:       []string{"user_id", "risk_level"},
+		Data:       []string{"user_id", "risk_level", "_task_id"},
 		Output:     []string{"user_id"},
-		Expire:     60,
+		Expire:     -1, // Each upload can be evaluated independently.
 	}}, 1)
-	re.StartOutput(map[string]*output.OutputRule{
+	re.StartOutput(map[string]*processor.OutputRule{
 		"user_id": {KeyType: "user", Exec: "getSrc('user_id')"},
-	}, "memory", 1, &output.PushConfig{})
+	}, "memory", 1, &processor.PushConfig{})
 	defer re.Exit()
 
-	// StartSource only constructs built-in Kafka sources. Until it supports
-	// injection, run the custom source separately and pass its event to the engine.
-	source := &demosource.File{Path: "data.csv", Decoder: csvDecoder}
-	input := channel.NewChannel("demo_source", 1, 1, 1)
-	if err := source.Start(input, nil); err != nil {
-		log.Fatal(err)
-	}
-	defer source.Stop()
-	defer source.Destory()
-	encoder := json.NewEncoder(os.Stdout)
-	encoder.SetIndent("", "  ")
-	for msg := range input.IChan {
-		results, err := re.SyncCalculate(msg.TimeStamp, msg.Data)
-		input.Pool.Put(msg)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := encoder.Encode(results); err != nil {
-			log.Fatal(err)
-		}
-	}
-	if err := <-source.Errors; err != nil {
-		log.Fatal(err)
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.Handler())
+	jobs := newJobService(re, fileOutput)
+	mux.HandleFunc("/upload", jobs.upload)
+	mux.HandleFunc("/jobs/", jobs.status)
+	mux.HandleFunc("/", indexHandler)
+	log.Print("demo listening on http://127.0.0.1:8080")
+	if err := http.ListenAndServe("127.0.0.1:8080", mux); err != nil {
+		log.Print(err)
 	}
 }

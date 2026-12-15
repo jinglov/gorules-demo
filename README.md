@@ -1,24 +1,19 @@
 # gorules-demo
 
-演示自定义文件数据源、解码器、规则函数和内存存储，无需 Kafka 或 Redis。
-
-```text
-main.go                   引擎初始化与同步计算
-datasource/file.go        按行读取的文件数据源
-decode/csv.go             自定义 CSV 解码器
-db/memory.go              自定义内存存储（进程退出后数据丢失）
-funcs/risk.go             自定义风控规则函数
-data.csv                  示例数据，第一行是字段名
-```
-
-需要 Go 1.26 或更高版本：
+演示自定义文件数据源、CSV 解码器、规则函数、内存存储与文件 Output，无需 Kafka 或 Redis。需要 Go 1.26+。
 
 ```bash
 go run .
 ```
 
-文件采用 CSV 格式，第一行是表头，后续每行是一条数据。文件数据源读取原始行，CSV 解码器解析表头和数据行。每条记录必须占一行，暂不支持跨行字段；单行最大 1 MiB。
+浏览器打开 http://127.0.0.1:8080/ 上传 CSV 并查看命中结果；Prometheus 指标位于 `/metrics`。
 
-示例注册 `memory` 存储用于规则输出去重；数据仅保存在当前进程，过期数据在访问时清理。
+```bash
+curl -F 'file=@data.csv' http://127.0.0.1:8080/upload
+# 返回任务 ID；定时查询提交状态与已写入文件的结果：
+curl http://127.0.0.1:8080/jobs/<任务ID>
+```
 
-当前引擎的 `StartSource` 只支持创建内置 Kafka 数据源，不能注入自定义实现。示例因此独立运行自定义数据源，再把解码结果传给 `SyncCalculate`；这不是直接向引擎注册数据源。
+数据源逐行调用引擎 `ASyncCalculate`，规则命中后由注册的文件 Output 追加到 `results.jsonl`。页面按任务 ID 定时读取结果。`submitted` 仅表示全部数据已提交给引擎，**不代表处理完成**；无结果可能是尚未处理或没有命中。错误文件可能已有部分数据提交。任务状态存于内存，进程退出丢失，最多保留 100 个。
+
+CSV 第一行是表头，规则读取 `user_id` 和 `risk_level`；单行上限 1 MiB，上传请求上限 8 MiB，不支持跨行字段。服务只监听本机，没有身份认证，仅用于演示。
