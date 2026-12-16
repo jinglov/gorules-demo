@@ -1,0 +1,5 @@
+user_id,device_id,risk_level,account_age_days,amount,fee,attempts_10m,failed_attempts,country,device_trusted,tags,version
+adv-01,dev-01,high,2,15000,100,8,5,US,false,"new,vpn",1.2.0
+adv-02,dev-02,low,3,12000,50,1,0,CN,true,new,3.0.0
+adv-03,dev-03,low,400,6000,100,6,4,GB,false,vpn,1.0.0
+adv-04,dev-04,low,100,50,0,1,0,CN,true,normal,3.0.0

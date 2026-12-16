@@ -1,0 +1,51 @@
+# 条件判断、数值比较、集合匹配和版本比较
+# 在 demo 页面粘贴本文件并提交，再上传同目录 data.csv。
+
+[[rules]]
+send_to = "file"
+reason_code = "LARGE_FOREIGN"
+filter = "and(gte(getSrc('amount'),'10000'), neq(getSrc('country'),'CN'))"
+cid = "'demo'"
+data = ["user_id", "amount", "country", "status", "tags", "version", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "BLOCKED_OR_REVIEW"
+filter = "in(getSrc('status'),'blocked','review')"
+cid = "'demo'"
+data = ["user_id", "amount", "country", "status", "tags", "version", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "VPN_TAG"
+filter = "splitin('vpn',getSrc('tags'),',')"
+cid = "'demo'"
+data = ["user_id", "amount", "country", "status", "tags", "version", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "OLD_CLIENT"
+filter = "ltversion(getSrc('version'),'2.0.0')"
+cid = "'demo'"
+data = ["user_id", "amount", "country", "status", "tags", "version", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "NORMAL_COUNTRY"
+filter = "and(notin(getSrc('country'),'CN','US'), lt(getSrc('amount'),'10000'))"
+cid = "'demo'"
+data = ["user_id", "amount", "country", "status", "tags", "version", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"

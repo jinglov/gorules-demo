@@ -1,0 +1,4 @@
+user_id,account_id,risk_level,channel
+source-01,,high,web
+,fallback-02,low,app
+source-03,backup-03,low,web

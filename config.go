@@ -5,8 +5,10 @@ import (
 	"os"
 
 	"github.com/BurntSushi/toml"
+	"github.com/jinglov/gorules-engine/datasource"
 	"github.com/jinglov/gorules-engine/processor"
 	"github.com/jinglov/gorules-engine/ruler"
+	"github.com/jinglov/gorules-engine/saver"
 )
 
 type ruleConfig struct {
@@ -26,9 +28,22 @@ type outputConfig struct {
 	Exec    string `toml:"exec" json:"exec"`
 }
 
+type mappingConfig struct {
+	Source      string `toml:"source" json:"source"`
+	Destination string `toml:"destination" json:"destination"`
+}
+
+type saverConfig struct {
+	Filter     string `toml:"filter" json:"filter"`
+	Exec       string `toml:"exec" json:"exec"`
+	ResDataKey string `toml:"res_data_key" json:"res_data_key"`
+}
+
 type rulesConfig struct {
-	Rules   []ruleConfig            `toml:"rules" json:"rules"`
-	Outputs map[string]outputConfig `toml:"outputs" json:"outputs"`
+	Mappings []mappingConfig         `toml:"mappings" json:"mappings"`
+	Savers   []saverConfig           `toml:"savers" json:"savers"`
+	Rules    []ruleConfig            `toml:"rules" json:"rules"`
+	Outputs  map[string]outputConfig `toml:"outputs" json:"outputs"`
 }
 
 func loadRules(path string) (*rulesConfig, error) {
@@ -47,6 +62,16 @@ func parseRules(text string) (*rulesConfig, error) {
 	}
 	if keys := metadata.Undecoded(); len(keys) != 0 {
 		return nil, fmt.Errorf("unknown configuration fields: %v", keys)
+	}
+	for i, m := range cfg.Mappings {
+		if m.Source == "" || m.Destination == "" || m.Destination == "_task_id" {
+			return nil, fmt.Errorf("mapping %d requires source and destination; _task_id is reserved", i+1)
+		}
+	}
+	for i, s := range cfg.Savers {
+		if s.Filter == "" || s.Exec == "" || s.ResDataKey == "_task_id" {
+			return nil, fmt.Errorf("saver %d requires filter and exec; _task_id is reserved", i+1)
+		}
 	}
 	if len(cfg.Rules) == 0 {
 		return nil, fmt.Errorf("at least one rule is required")
@@ -75,6 +100,22 @@ func parseRules(text string) (*rulesConfig, error) {
 		}
 	}
 	return &cfg, nil
+}
+
+func (c *rulesConfig) engineMappings() []*datasource.DataMapping {
+	mappings := make([]*datasource.DataMapping, 0, len(c.Mappings))
+	for _, m := range c.Mappings {
+		mappings = append(mappings, &datasource.DataMapping{Source: m.Source, Destination: m.Destination})
+	}
+	return mappings
+}
+
+func (c *rulesConfig) engineSavers() []*saver.Saver {
+	savers := make([]*saver.Saver, 0, len(c.Savers))
+	for _, s := range c.Savers {
+		savers = append(savers, &saver.Saver{Filter: s.Filter, Exec: s.Exec, ResDataKey: s.ResDataKey})
+	}
+	return savers
 }
 
 func (c *rulesConfig) engineRules() []*ruler.Rule {

@@ -1,0 +1,9 @@
+user_id,device_id,risk_level,account_age_days,amount,attempts_10m,failed_attempts,country,device_trusted
+user-001,device-001,low,365,100,1,0,CN,true
+user-002,device-002,high,180,200,1,0,CN,true
+user-003,device-003,low,3,12000,1,0,CN,true
+user-004,device-004,low,200,100,6,4,CN,true
+user-005,device-005,low,300,6000,1,0,US,false
+user-006,device-006,high,2,15000,8,5,US,false
+user-007,device-007,low,7,10000,5,3,CN,true
+user-008,device-008,low,8,9999,4,2,US,true

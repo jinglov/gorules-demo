@@ -1,0 +1,43 @@
+# 源字段读取与缺省字段回退
+# 在 demo 页面粘贴本文件并提交，再上传同目录 data.csv。
+
+[[rules]]
+send_to = "file"
+reason_code = "CUSTOM_HIGH_RISK"
+filter = "ishighrisk(getSrc('risk_level'))"
+cid = "'demo'"
+data = ["user_id", "account_id", "risk_level", "channel", "_task_id"]
+output = ["identity"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "WEB_ACCOUNT"
+filter = "and(neq(getSrc('user_id','account_id'),''), eq(getSrc('channel'),'web'))"
+cid = "'demo'"
+data = ["user_id", "account_id", "risk_level", "channel", "_task_id"]
+output = ["identity"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "FALLBACK_ACCOUNT"
+filter = "and(eq(getSrc('user_id'),''),neq(getSrc('account_id'),''))"
+cid = "'demo'"
+data = ["user_id", "account_id", "risk_level", "channel", "_task_id"]
+output = ["identity"]
+expire = -1
+
+# 使用 SetSrc 在当前输入中添加字段，输出结果的 Ext 中可见 _demo_marker。
+[[rules]]
+send_to = "file"
+reason_code = "MARK_SOURCE"
+filter = "eq(setSrc('_demo_marker', 'marked'), '1')"
+cid = "'demo'"
+data = ["user_id", "account_id", "risk_level", "channel", "_demo_marker", "_task_id"]
+output = ["identity"]
+expire = -1
+
+[outputs.identity]
+key_type = "user"
+exec = "getSrc('user_id','account_id')"

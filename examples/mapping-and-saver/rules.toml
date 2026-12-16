@@ -1,0 +1,27 @@
+# CSV 表头映射为引擎内部字段；配置映射后只保留列出的字段。
+[[mappings]]
+source = "event_user"
+destination = "user_id"
+
+[[mappings]]
+source = "event_result"
+destination = "status"
+
+# 每条失败记录累加内存计数，将结果保存为 _failure_count。
+[[savers]]
+filter = "eq(getSrc('status'), 'failed')"
+exec = "storeaddvalueexp('1d', concat('failures:', getSrc('user_id')), '1')"
+res_data_key = "_failure_count"
+
+[[rules]]
+send_to = "file"
+reason_code = "REPEATED_FAILURE"
+filter = "gte(getSrc('_failure_count'), '2')"
+cid = "'demo'"
+data = ["user_id", "status", "_failure_count", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"

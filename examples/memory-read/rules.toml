@@ -1,0 +1,33 @@
+# 数据库读取函数；demo 内存存储启动为空，本示例不写入数据库
+# 在 demo 页面粘贴本文件并提交，再上传同目录 data.csv。
+
+[[rules]]
+send_to = "file"
+reason_code = "NO_STORED_FLAG"
+filter = "eq(storegetvalueexp(concat('flag:',getSrc('user_id'))),'')"
+cid = "'demo'"
+data = ["user_id", "device_id", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "NO_STORED_DEVICES"
+filter = "eq(storegetlistlenexp(concat('devices:',getSrc('user_id'))),'0')"
+cid = "'demo'"
+data = ["user_id", "device_id", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "NO_TODAY_RECORD"
+filter = "eq(storegetvalue(concat('daily:',getSrc('user_id'))),'')"
+cid = "'demo'"
+data = ["user_id", "device_id", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"

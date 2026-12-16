@@ -1,0 +1,28 @@
+# 综合嵌套条件、算术、版本、源字段、存储读取及多输出
+# 在 demo 页面粘贴本文件并提交，再上传同目录 data.csv。
+
+[[rules]]
+send_to = "file"
+reason_code = "COMPOSITE_HIGH_RISK"
+filter = "and(neq(getSrc('user_id'),''), or(ishighrisk(getSrc('risk_level')), and(lte(getSrc('account_age_days'),'7'),gte(sum(getSrc('amount'),getSrc('fee')),'10000')), and(neq(upper(getSrc('country')),'CN'),eq(lower(getSrc('device_trusted')),'false'),gte(getSrc('attempts_10m'),'5'),gte(getSrc('failed_attempts'),'3'),or(splitin('vpn',getSrc('tags'),','),ltversion(getSrc('version'),'2.0.0')))), eq(storegetvalueexp(concat('exempt:',getSrc('user_id'))),''))"
+cid = "'demo'"
+data = ["user_id", "device_id", "risk_level", "account_age_days", "amount", "fee", "attempts_10m", "failed_attempts", "country", "device_trusted", "tags", "version", "_task_id"]
+output = ["user_id", "device_id"]
+expire = -1
+
+[[rules]]
+send_to = "file"
+reason_code = "HIGH_RISK_NEW_ACCOUNT"
+filter = "and(ishighrisk(getSrc('risk_level')),lte(getSrc('account_age_days'),'7'))"
+cid = "'demo'"
+data = ["user_id", "device_id", "risk_level", "account_age_days", "amount", "fee", "attempts_10m", "failed_attempts", "country", "device_trusted", "tags", "version", "_task_id"]
+output = ["user_id", "device_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"
+
+[outputs.device_id]
+key_type = "device"
+exec = "getSrc('device_id')"

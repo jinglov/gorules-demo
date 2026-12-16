@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	engine "github.com/jinglov/gorules-engine"
+	"github.com/jinglov/gorules-engine/datasource"
 	"github.com/jinglov/gorules-engine/processor"
 	"github.com/jinglov/gorules-engine/rengine"
 )
@@ -17,11 +18,13 @@ import (
 const maxRulesSize = 1 << 20
 
 type ruleService struct {
-	mu     sync.Mutex
-	path   string
-	config *rulesConfig
-	engine *engine.RulesEngine
-	parser *rengine.Engine
+	mu          sync.Mutex
+	path        string
+	config      *rulesConfig
+	engine      *engine.RulesEngine
+	parser      *rengine.Engine
+	saverFilter *rengine.Engine
+	saverExec   *rengine.Engine
 }
 
 func (s *ruleService) parse(text string) (cfg *rulesConfig, err error) {
@@ -36,6 +39,17 @@ func (s *ruleService) parse(text string) (cfg *rulesConfig, err error) {
 	cfg, err = parseRules(text)
 	if err != nil {
 		return nil, err
+	}
+	for i, saver := range cfg.Savers {
+		if s.saverFilter == nil || s.saverExec == nil {
+			return nil, fmt.Errorf("saver engines are not configured")
+		}
+		if _, err := rengine.NewPrule(s.saverFilter, []byte(saver.Filter)); err != nil {
+			return nil, fmt.Errorf("saver %d filter: %w", i+1, err)
+		}
+		if _, err := rengine.NewPrule(s.saverExec, []byte(saver.Exec)); err != nil {
+			return nil, fmt.Errorf("saver %d exec: %w", i+1, err)
+		}
 	}
 	for i, rule := range cfg.Rules {
 		for _, expr := range []struct{ name, value string }{{"filter", rule.Filter}, {"cid", rule.Cid}, {"reason_exp", rule.ReasonExp}} {
@@ -56,6 +70,12 @@ func (s *ruleService) parse(text string) (cfg *rulesConfig, err error) {
 		}
 	}
 	return cfg, nil
+}
+
+func (s *ruleService) mappings() []*datasource.DataMapping {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.config.engineMappings()
 }
 
 func (s *ruleService) current(w http.ResponseWriter, r *http.Request) {
@@ -104,6 +124,10 @@ func (s *ruleService) source(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Expressions have been parsed above, so the engine can load the new config.
+	if n := s.engine.StartSaver(cfg.engineSavers(), 1); n != len(cfg.Savers) {
+		http.Error(w, "failed to load savers", 500)
+		return
+	}
 	if n := s.engine.StartOutput(cfg.engineOutputs(), "memory", 1, &processor.PushConfig{}); n != len(cfg.Outputs) {
 		http.Error(w, "failed to load outputs", 500)
 		return

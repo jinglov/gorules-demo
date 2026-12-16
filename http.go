@@ -15,6 +15,7 @@ import (
 	demosource "github.com/jinglov/gorules-demo/datasource"
 	demodecode "github.com/jinglov/gorules-demo/decode"
 	"github.com/jinglov/gorules-engine/channel"
+	"github.com/jinglov/gorules-engine/datasource"
 	"github.com/jinglov/gorules-engine/output"
 )
 
@@ -37,11 +38,12 @@ type resultReader interface {
 }
 
 type jobService struct {
-	calc  calculator
-	out   resultReader
-	mu    sync.Mutex
-	jobs  map[string]job
-	queue chan work
+	calc     calculator
+	out      resultReader
+	mappings func() []*datasource.DataMapping
+	mu       sync.Mutex
+	jobs     map[string]job
+	queue    chan work
 }
 
 func newJobService(calc calculator, out resultReader) *jobService {
@@ -173,7 +175,11 @@ func (s *jobService) run() {
 func (s *jobService) submit(id, path string) error {
 	source := &demosource.File{Path: path, Decoder: &demodecode.CSV{}}
 	input := channel.NewChannel("demo_file", 16, 0, 0)
-	if err := source.Start(input, nil); err != nil {
+	var mapping []*datasource.DataMapping
+	if s.mappings != nil {
+		mapping = s.mappings()
+	}
+	if err := source.Start(input, mapping); err != nil {
 		return fmt.Errorf("invalid file: %w", err)
 	}
 	defer source.Stop()

@@ -1,0 +1,4 @@
+user_id,amount,country,status,tags,version
+action-01,15000,US,blocked,"new,vpn",1.2.0
+action-02,100,CN,ok,normal,3.1.0
+action-03,9999,GB,review,"vpn,device",2.0.0

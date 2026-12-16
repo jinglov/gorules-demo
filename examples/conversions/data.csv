@@ -1,0 +1,4 @@
+user_id,name,amount,fee,code,event_time
+convert-01, Alice ,12000,100,CN-ORDER-99,1572581100
+convert-02,bob,100,10,US-X-12,1572581100
+convert-03, ADMIN ,9800,300,CN-PAY-01,1572581100

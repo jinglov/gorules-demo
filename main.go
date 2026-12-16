@@ -42,7 +42,9 @@ func main() {
 	if err := re.StartSource(nil, []*datasource.DataMapping{}); err != nil {
 		log.Fatal(err)
 	}
-	re.StartSaver(nil, 1)
+	if n := re.StartSaver(config.engineSavers(), 1); n != len(config.Savers) {
+		log.Fatalf("loaded %d of %d savers", n, len(config.Savers))
+	}
 	if n := re.StartRuler(config.engineRules(), 1); n != len(config.Rules) {
 		log.Fatalf("loaded %d of %d rules", n, len(config.Rules))
 	}
@@ -53,10 +55,11 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
+	rules := &ruleService{path: "rules.toml", config: config, engine: re, parser: ruleEngine, saverFilter: saverFilter, saverExec: saverExec}
 	jobs := newJobService(re, fileOutput)
+	jobs.mappings = rules.mappings
 	mux.HandleFunc("/upload", jobs.upload)
 	mux.HandleFunc("/jobs/", jobs.status)
-	rules := &ruleService{path: "rules.toml", config: config, engine: re, parser: ruleEngine}
 	mux.HandleFunc("/rules", rules.current)
 	mux.HandleFunc("/rules/source", rules.source)
 	mux.HandleFunc("/rules/validate", rules.validate)

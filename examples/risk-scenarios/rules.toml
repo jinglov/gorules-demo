@@ -1,0 +1,47 @@
+# 高风险等级用户
+[[rules]]
+send_to = "file"
+reason_code = "HIGH_RISK"
+filter = "ishighrisk(getSrc('risk_level'))"
+cid = "'demo'"
+data = ["user_id", "risk_level", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+# 新账户的大额交易
+[[rules]]
+send_to = "file"
+reason_code = "NEW_ACCOUNT_LARGE_TRANSACTION"
+filter = "and(neq(getSrc('user_id'), ''), lte(getSrc('account_age_days'), '7'), gte(getSrc('amount'), '10000'))"
+cid = "'demo'"
+data = ["user_id", "account_age_days", "amount", "_task_id"]
+output = ["user_id"]
+expire = -1
+
+# 短时间内多次失败，分别输出用户和设备
+[[rules]]
+send_to = "file"
+reason_code = "FREQUENT_FAILURES"
+filter = "and(gte(getSrc('attempts_10m'), '5'), gte(getSrc('failed_attempts'), '3'))"
+cid = "'demo'"
+data = ["user_id", "device_id", "attempts_10m", "failed_attempts", "_task_id"]
+output = ["user_id", "device_id"]
+expire = -1
+
+# 境外非可信设备的大额交易
+[[rules]]
+send_to = "file"
+reason_code = "UNTRUSTED_FOREIGN_TRANSACTION"
+filter = "and(neq(getSrc('country'), 'CN'), eq(getSrc('device_trusted'), 'false'), gte(getSrc('amount'), '5000'))"
+cid = "'demo'"
+data = ["user_id", "device_id", "country", "device_trusted", "amount", "_task_id"]
+output = ["user_id", "device_id"]
+expire = -1
+
+[outputs.user_id]
+key_type = "user"
+exec = "getSrc('user_id')"
+
+[outputs.device_id]
+key_type = "device"
+exec = "getSrc('device_id')"

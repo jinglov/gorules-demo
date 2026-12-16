@@ -19,12 +19,20 @@ func TestValidateRules(t *testing.T) {
 	}
 	e := rengine.NewFilterEngine("validate_demo", false, true)
 	e.Register(funcs.IsHighRisk{})
-	s := &ruleService{parser: e}
+	saverExample, err := os.ReadFile("examples/mapping-and-saver/rules.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &ruleService{parser: e, saverFilter: rengine.NewFilterEngine("validate_saver_filter", false, true), saverExec: rengine.NewExecEngine("validate_saver_exec", true)}
 	for _, tc := range []struct {
 		name, text string
 		status     int
 	}{
 		{"valid", string(data), http.StatusOK},
+		{"valid saver and mapping", string(saverExample), http.StatusOK},
+		{"invalid saver exec", strings.Replace(string(saverExample), "storeaddvalueexp", "missing", 1), http.StatusBadRequest},
+		{"invalid saver filter", strings.Replace(string(saverExample), "eq(getSrc('status')", "missing(getSrc('status')", 1), http.StatusBadRequest},
+		{"reserved mapping", strings.Replace(string(saverExample), "destination = \"user_id\"", "destination = \"_task_id\"", 1), http.StatusBadRequest},
 		{"invalid function", strings.Replace(string(data), "ishighrisk", "missing", 1), http.StatusBadRequest},
 		{"invalid syntax", string(data) + "\n[[", http.StatusBadRequest},
 	} {
